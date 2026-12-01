@@ -1,44 +1,693 @@
+
 {% extends "base.html" %}
+{% load static %}
+
 {% block title %}Create Company | WorkTeam{% endblock %}
 
+{% block extra_css %}
+<link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+
+<style>
+    .company-location {
+        margin-top: 25px;
+    }
+
+    .location-header {
+        margin-bottom: 15px;
+    }
+
+    .location-header h3 {
+        font-size: 20px;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+
+    .location-header p {
+        color: var(--text-muted, #777);
+        font-size: 14px;
+    }
+
+    .location-button {
+        width: 100%;
+        padding: 14px 20px;
+        border: none;
+        border-radius: 12px;
+        background: #635bff;
+        color: white;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: 0.3s;
+    }
+
+    .location-button:hover {
+        background: #5148e5;
+        transform: translateY(-2px);
+    }
+
+    .location-button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .location-status {
+        margin-top: 12px;
+        padding: 12px;
+        border-radius: 10px;
+        background: rgba(99, 91, 255, 0.08);
+        font-size: 14px;
+        display: none;
+    }
+
+    .location-status.success {
+        display: block;
+        color: #16a34a;
+    }
+
+    .location-status.error {
+        display: block;
+        color: #dc2626;
+    }
+
+    .location-status.loading {
+        display: block;
+        color: #635bff;
+    }
+
+    #companyMap {
+        width: 100%;
+        height: 350px;
+        margin-top: 18px;
+        border-radius: 15px;
+        overflow: hidden;
+        display: none;
+        z-index: 1;
+    }
+
+    .coordinates-box {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 15px;
+    }
+
+    .coordinate-item {
+        padding: 12px;
+        background: rgba(128, 128, 128, 0.08);
+        border-radius: 10px;
+    }
+
+    .coordinate-item small {
+        display: block;
+        font-size: 12px;
+        opacity: 0.7;
+        margin-bottom: 5px;
+    }
+
+    .coordinate-item strong {
+        font-size: 13px;
+        word-break: break-all;
+    }
+
+    .logo-preview img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: inherit;
+    }
+
+    @media(max-width: 576px) {
+        #companyMap {
+            height: 280px;
+        }
+
+        .coordinates-box {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+
 {% block content %}
+
 <section class="page-section">
+
     <div class="container narrow-container">
+
         <div class="page-heading reveal">
-            <span class="eyebrow" data-i18n="company_setup">COMPANY SETUP</span>
-            <h1 data-i18n="create_company">Create your company or team</h1>
-            <p data-i18n="company_description">Introduce your team to people looking for opportunities.</p>
+
+            <span class="eyebrow">COMPANY SETUP</span>
+
+            <h1>Create your company or team</h1>
+
+            <p>
+                Introduce your team to people looking for opportunities.
+            </p>
+
         </div>
+
 
         <div class="form-card reveal">
-            <form method="post" enctype="multipart/form-data" class="styled-form">
+
+            <form
+                method="post"
+                enctype="multipart/form-data"
+                class="styled-form"
+                id="companyForm"
+            >
+
                 {% csrf_token %}
 
-                <div class="logo-upload">
-                    <div class="logo-preview" id="logoPreview">
-                        <i class="bi bi-buildings"></i>
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
                     </div>
+                {% endif %}
+
+
+                <!-- COMPANY LOGO -->
+
+                <div class="logo-upload">
+
+                    <div class="logo-preview" id="logoPreview">
+
+                        <i class="bi bi-buildings"></i>
+
+                    </div>
+
                     <label class="upload-label">
-                        <span data-i18n="upload_logo">Upload company logo</span>
-                        <input type="file" name="logo" id="logoInput" accept="image/*">
+
+                        <span>Upload company logo</span>
+
+                        <input
+                            type="file"
+                            name="logo"
+                            id="logoInput"
+                            accept="image/*"
+                        >
+
                     </label>
+
+                    {% for error in form.logo.errors %}
+                        <small class="field-error">
+                            {{ error }}
+                        </small>
+                    {% endfor %}
+
                 </div>
 
-                {% for field in form %}
-                    {% if field.name != "logo" %}
-                    <div class="form-group">
-                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                        {{ field }}
-                        {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+
+                <!-- COMPANY NAME -->
+
+                <div class="form-group">
+
+                    <label for="{{ form.name.id_for_label }}">
+                        Company or Team Name
+                    </label>
+
+                    {{ form.name }}
+
+                    {% for error in form.name.errors %}
+                        <small class="field-error">
+                            {{ error }}
+                        </small>
+                    {% endfor %}
+
+                </div>
+
+
+                <!-- DESCRIPTION -->
+
+                <div class="form-group">
+
+                    <label for="{{ form.description.id_for_label }}">
+                        Description
+                    </label>
+
+                    {{ form.description }}
+
+                    {% for error in form.description.errors %}
+                        <small class="field-error">
+                            {{ error }}
+                        </small>
+                    {% endfor %}
+
+                </div>
+
+
+                <!-- COMPANY LOCATION -->
+
+                <div class="company-location">
+
+                    <div class="location-header">
+
+                        <h3>
+                            <i class="bi bi-geo-alt"></i>
+                            Company Location
+                        </h3>
+
+                        <p>
+                            Detect your current location to show others where your company is located.
+                        </p>
+
                     </div>
-                    {% endif %}
-                {% endfor %}
 
-                {% for error in form.logo.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
 
-                <button type="submit" class="btn btn-primary btn-large w-100" data-i18n="create_company">Create company</button>
+                    <button
+                        type="button"
+                        class="location-button"
+                        id="locationButton"
+                    >
+
+                        <i class="bi bi-crosshair"></i>
+
+                        Detect My Location
+
+                    </button>
+
+
+                    <div
+                        id="locationStatus"
+                        class="location-status"
+                        role="status"
+                        aria-live="polite"
+                    ></div>
+
+
+                    <!-- MAP -->
+
+                    <div id="companyMap"></div>
+
+
+                    <!-- COORDINATES -->
+
+                    <div class="coordinates-box">
+
+                        <div class="coordinate-item">
+
+                            <small>Latitude</small>
+
+                            <strong id="latitudeDisplay">
+                                Not detected
+                            </strong>
+
+                        </div>
+
+
+                        <div class="coordinate-item">
+
+                            <small>Longitude</small>
+
+                            <strong id="longitudeDisplay">
+                                Not detected
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- HIDDEN FORM FIELDS -->
+
+                    {{ form.latitude }}
+
+                    {{ form.longitude }}
+
+
+                    {% for error in form.latitude.errors %}
+                        <small class="field-error">
+                            {{ error }}
+                        </small>
+                    {% endfor %}
+
+                    {% for error in form.longitude.errors %}
+                        <small class="field-error">
+                            {{ error }}
+                        </small>
+                    {% endfor %}
+
+                </div>
+
+
+                <!-- SUBMIT -->
+
+                <button
+                    type="submit"
+                    class="btn btn-primary btn-large w-100"
+                    id="submitButton"
+                >
+
+                    <i class="bi bi-plus-circle"></i>
+
+                    Create Company
+
+                </button>
+
             </form>
+
         </div>
+
     </div>
+
 </section>
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    // ELEMENTS
+
+    const locationButton = document.getElementById("locationButton");
+
+    const locationStatus = document.getElementById("locationStatus");
+
+    const latitudeInput = document.getElementById("id_latitude");
+
+    const longitudeInput = document.getElementById("id_longitude");
+
+    const latitudeDisplay = document.getElementById("latitudeDisplay");
+
+    const longitudeDisplay = document.getElementById("longitudeDisplay");
+
+    const companyMap = document.getElementById("companyMap");
+
+    const logoInput = document.getElementById("logoInput");
+
+    const logoPreview = document.getElementById("logoPreview");
+
+    const companyForm = document.getElementById("companyForm");
+
+    let map = null;
+
+    let marker = null;
+
+
+    // SHOW STATUS
+
+    function showStatus(message, type) {
+
+        locationStatus.textContent = message;
+
+        locationStatus.className = "location-status " + type;
+
+    }
+
+
+    // INITIALIZE MAP
+
+    function initializeMap(latitude, longitude) {
+
+        companyMap.style.display = "block";
+
+        if (!map) {
+
+            map = L.map("companyMap").setView(
+                [latitude, longitude],
+                16
+            );
+
+            L.tileLayer(
+                "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+                {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                }
+            ).addTo(map);
+
+        } else {
+
+            map.setView(
+                [latitude, longitude],
+                16
+            );
+
+        }
+
+        if (marker) {
+
+            marker.setLatLng([latitude, longitude]);
+
+        } else {
+
+            marker = L.marker(
+                [latitude, longitude]
+            ).addTo(map);
+
+        }
+
+        marker.bindPopup(
+            "<b>Company Location</b>"
+        ).openPopup();
+
+        setTimeout(function () {
+
+            map.invalidateSize();
+
+        }, 200);
+
+    }
+
+
+    // SAVE LOCATION
+
+    function saveLocation(latitude, longitude) {
+
+        latitudeInput.value = latitude;
+
+        longitudeInput.value = longitude;
+
+        latitudeDisplay.textContent = latitude.toFixed(6);
+
+        longitudeDisplay.textContent = longitude.toFixed(6);
+
+        initializeMap(latitude, longitude);
+
+        showStatus(
+            "Your location has been detected successfully.",
+            "success"
+        );
+
+        locationButton.disabled = false;
+
+        locationButton.innerHTML =
+            '<i class="bi bi-check-circle"></i> Location Detected';
+
+    }
+
+
+    // GET CURRENT LOCATION
+
+    function getLocation() {
+
+        if (!navigator.geolocation) {
+
+            showStatus(
+                "Geolocation is not supported by your browser.",
+                "error"
+            );
+
+            return;
+
+        }
+
+        locationButton.disabled = true;
+
+        locationButton.innerHTML =
+            '<i class="bi bi-arrow-repeat"></i> Detecting Location...';
+
+        showStatus(
+            "Detecting your current location...",
+            "loading"
+        );
+
+
+        navigator.geolocation.getCurrentPosition(
+
+            function (position) {
+
+                const latitude = position.coords.latitude;
+
+                const longitude = position.coords.longitude;
+
+                saveLocation(latitude, longitude);
+
+            },
+
+
+            function (error) {
+
+                locationButton.disabled = false;
+
+                locationButton.innerHTML =
+                    '<i class="bi bi-crosshair"></i> Detect My Location';
+
+                let errorMessage = "Unable to detect your location.";
+
+                switch (error.code) {
+
+                    case error.PERMISSION_DENIED:
+
+                        errorMessage =
+                            "Location permission was denied. Please allow location access in your browser.";
+
+                        break;
+
+                    case error.POSITION_UNAVAILABLE:
+
+                        errorMessage =
+                            "Your current location is unavailable. Please try again.";
+
+                        break;
+
+                    case error.TIMEOUT:
+
+                        errorMessage =
+                            "Location request timed out. Please try again.";
+
+                        break;
+
+                }
+
+                showStatus(errorMessage, "error");
+
+            },
+
+
+            {
+                enableHighAccuracy: true,
+                timeout: 20000,
+                maximumAge: 0
+            }
+
+        );
+
+    }
+
+
+    // LOCATION BUTTON
+
+    locationButton.addEventListener(
+        "click",
+        getLocation
+    );
+
+
+    // LOGO PREVIEW
+
+    logoInput.addEventListener("change", function () {
+
+        const file = this.files[0];
+
+        if (!file) {
+            return;
+        }
+
+        if (!file.type.startsWith("image/")) {
+
+            alert("Please select a valid image file.");
+
+            this.value = "";
+
+            return;
+
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = function (event) {
+
+            logoPreview.innerHTML = "";
+
+            const image = document.createElement("img");
+
+            image.src = event.target.result;
+
+            image.alt = "Company Logo Preview";
+
+            logoPreview.appendChild(image);
+
+        };
+
+        reader.readAsDataURL(file);
+
+    });
+
+
+    // FORM VALIDATION
+
+    companyForm.addEventListener("submit", function (event) {
+
+        if (
+            !latitudeInput.value ||
+            !longitudeInput.value
+        ) {
+
+            event.preventDefault();
+
+            showStatus(
+                "Please detect your company location before creating your company.",
+                "error"
+            );
+
+            locationButton.scrollIntoView({
+                behavior: "smooth",
+                block: "center"
+            });
+
+            return;
+
+        }
+
+    });
+
+
+    // RESTORE EXISTING LOCATION
+
+    if (
+        latitudeInput.value &&
+        longitudeInput.value
+    ) {
+
+        const latitude = parseFloat(latitudeInput.value);
+
+        const longitude = parseFloat(longitudeInput.value);
+
+        if (
+            Number.isFinite(latitude) &&
+            Number.isFinite(longitude)
+        ) {
+
+            latitudeDisplay.textContent = latitude.toFixed(6);
+
+            longitudeDisplay.textContent = longitude.toFixed(6);
+
+            initializeMap(latitude, longitude);
+
+            showStatus(
+                "Saved company location loaded.",
+                "success"
+            );
+
+            locationButton.innerHTML =
+                '<i class="bi bi-arrow-repeat"></i> Update My Location';
+
+        }
+
+    }
+
+});
+
+</script>
+
 {% endblock %}

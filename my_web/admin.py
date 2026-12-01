@@ -36,3 +36,28 @@ class ApplicationAdmin(admin.ModelAdmin):
     list_display = ("id","full_name","job","applicant","status")
     list_filter = ("status",)
     search_fields = ("full_name","phone_number")
+
+
+
+
+
+
+from .models import Conversation, Message, Story
+
+
+@admin.register(Conversation)
+class ConversationAdmin(admin.ModelAdmin):
+    list_display = ("id", "title", "is_group", "created_at")
+    list_filter = ("is_group",)
+    search_fields = ("title",)
+
+
+@admin.register(Message)
+class MessageAdmin(admin.ModelAdmin):
+    list_display = ("id", "sender", "conversation", "created_at")
+    search_fields = ("content", "sender__username")
+
+
+@admin.register(Story)
+class StoryAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "created_at", "expires_at")

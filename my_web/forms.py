@@ -33,7 +33,10 @@ class ProfileForm(forms.ModelForm):
 class CompanyForm(forms.ModelForm):
     class Meta:
         model = CompanyOrTeam
-        fields = ["name","logo","description"]
+        fields = ["name","logo","description","latitude","longitude"]
+        widgets = {"latitude": forms.HiddenInput(),"longitude": forms.HiddenInput(),}
+
+
 
 
 

@@ -7,12 +7,14 @@ from django.conf import settings
 
 
 
+
 class CustomUser(AbstractUser):
     email = models.EmailField(blank=True,unique=False)
     phone_number = models.CharField(max_length=13, blank=True)
     age = models.PositiveSmallIntegerField(null=True, blank=True)
     avatar = models.ImageField(upload_to='avatars/',null=True,blank=True)
     is_verified = models.BooleanField(default=False)
+    last_seen = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.username
@@ -26,6 +28,8 @@ class CompanyOrTeam(models.Model):
     name = models.CharField(max_length=120)
     logo = models.ImageField( upload_to='companies/', null=True, blank=True)
     description = models.TextField(blank=True)
+    latitude = models.FloatField(null=True, blank=True)
+    longitude = models.FloatField(null=True, blank=True)
 
     def __str__(self):
         return self.name
@@ -88,3 +92,59 @@ class JobApplication(models.Model):
 
     def __str__(self):
         return f'{self.full_name} - {self.job.title}'
+
+
+
+
+
+
+
+class Conversation(models.Model):
+    title = models.CharField(max_length=150, blank=True)
+    is_group = models.BooleanField(default=False)
+    participants = models.ManyToManyField( settings.AUTH_USER_MODEL, related_name="conversations")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.title or f"Chat {self.id}"
+
+
+
+
+
+
+class Message(models.Model):
+    conversation = models.ForeignKey( Conversation, on_delete=models.CASCADE, related_name="messages")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE)
+    content = models.TextField(blank=True)
+    attachment = models.FileField(upload_to="messenger/",null=True,blank=True)
+    reply_to = models.ForeignKey( "self", on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    edited_at = models.DateTimeField(null=True, blank=True)
+    is_deleted = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.sender.username}: {self.content[:30]}"
+
+
+
+
+
+
+
+class Story(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name="stories")
+    media = models.FileField(upload_to="stories/")
+    caption = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user.username}'s story"

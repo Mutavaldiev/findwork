@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Messenger | FindWork{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<div class="messenger-page">
+
+    <div class="messenger-container">
+
+        <!-- SIDEBAR -->
+
+        <aside class="messenger-sidebar">
+
+            <div class="messenger-header">
+
+                <div>
+                    <h2>Messages</h2>
+                    <p>Connect with your community</p>
+                </div>
+
+                <button class="icon-button" id="createGroupBtn" title="Create Group">
+                    <i class="bi bi-people"></i>
+                </button>
+
+            </div>
+
+
+            <!-- SEARCH -->
+
+            <div class="user-search">
+
+                <i class="bi bi-search"></i>
+
+                <input
+                    type="text"
+                    id="userSearch"
+                    placeholder="Search people..."
+                >
+
+            </div>
+
+
+            <!-- STORIES -->
+
+            <div class="stories-section">
+
+                <div class="stories-heading">
+                    <h3>Stories</h3>
+
+                    <label class="add-story">
+                        <i class="bi bi-plus-lg"></i>
+                        <input
+                            type="file"
+                            id="storyInput"
+                            accept="image/*,video/*"
+                            hidden
+                        >
+                    </label>
+                </div>
+
+                <div class="stories-list" id="storiesList">
+
+                    <div class="story-loading">
+                        Loading stories...
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- CHAT LIST -->
+
+            <div class="chat-list-heading">
+
+                <h3>Recent Chats</h3>
+
+                <span id="chatCount">0</span>
+
+            </div>
+
+            <div class="chat-list" id="chatList">
+
+                <div class="chat-empty">
+                    Loading conversations...
+                </div>
+
+            </div>
+
+
+            <!-- USER SEARCH RESULTS -->
+
+            <div class="search-results" id="searchResults"></div>
+
+        </aside>
+
+
+        <!-- CHAT AREA -->
+
+        <section class="messenger-main" id="messengerMain">
+
+            <div class="welcome-screen" id="welcomeScreen">
+
+                <div class="welcome-icon">
+                    <i class="bi bi-chat-heart"></i>
+                </div>
+
+                <h2>Your conversations, all in one place</h2>
+
+                <p>
+                    Select a conversation or start chatting with someone.
+                </p>
+
+                <button class="new-chat-button" id="newChatBtn">
+                    <i class="bi bi-pencil-square"></i>
+                    Start a New Chat
+                </button>
+
+            </div>
+
+
+            <!-- ACTIVE CHAT -->
+
+            <div class="active-chat" id="activeChat" hidden>
+
+                <div class="chat-header">
+
+                    <button class="mobile-back" id="mobileBack">
+                        <i class="bi bi-arrow-left"></i>
+                    </button>
+
+                    <div class="chat-header-avatar" id="headerAvatar">
+                        <i class="bi bi-person"></i>
+                    </div>
+
+                    <div class="chat-header-info">
+
+                        <h3 id="headerName">User</h3>
+
+                        <p id="headerStatus">Offline</p>
+
+                    </div>
+
+                    <div class="chat-header-actions">
+
+                        <button class="icon-button" id="chatInfoBtn" title="Chat Information">
+                            <i class="bi bi-info-circle"></i>
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <!-- MESSAGES -->
+
+                <div class="messages-area" id="messagesArea">
+
+                    <div class="messages-empty">
+                        <i class="bi bi-chat-dots"></i>
+                        <p>Start your conversation.</p>
+                    </div>
+
+                </div>
+
+
+                <!-- REPLY PREVIEW -->
+
+                <div class="reply-preview" id="replyPreview" hidden>
+
+                    <div>
+                        <strong>Replying to message</strong>
+                        <p id="replyText"></p>
+                    </div>
+
+                    <button id="cancelReply">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+
+                </div>
+
+
+                <!-- ATTACHMENT PREVIEW -->
+
+                <div class="attachment-preview" id="attachmentPreview" hidden>
+
+                    <span id="attachmentName"></span>
+
+                    <button id="removeAttachment">
+                        <i class="bi bi-x-circle"></i>
+                    </button>
+
+                </div>
+
+
+                <!-- MESSAGE FORM -->
+
+                <form class="message-form" id="messageForm">
+
+                    {% csrf_token %}
+
+                    <label class="attachment-button" title="Attach File">
+
+                        <i class="bi bi-paperclip"></i>
+
+                        <input
+                            type="file"
+                            id="fileInput"
+                            hidden
+                            accept="image/*,video/*,.pdf,.doc,.docx,.zip,.rar,.txt,.xlsx"
+                        >
+
+                    </label>
+
+
+                    <input
+                        type="text"
+                        id="messageInput"
+                        placeholder="Write a message..."
+                        autocomplete="off"
+                    >
+
+
+                    <button type="button" id="voiceButton" class="voice-button" title="Record Voice Message">
+                        <i class="bi bi-mic"></i>
+                    </button>
+
+
+                    <button type="submit" class="send-button" id="sendButton">
+                        <i class="bi bi-send-fill"></i>
+                    </button>
+
+                </form>
+
+                <div class="recording-status" id="recordingStatus" hidden>
+                    <span class="recording-dot"></span>
+                    Recording voice message...
+                    <button id="stopRecording">Stop & Send</button>
+                    <button id="cancelRecording">Cancel</button>
+                </div>
+
+            </div>
+
+        </section>
+
+    </div>
+
+</div>
+
+
+<!-- GROUP MODAL -->
+
+<div class="messenger-modal" id="groupModal">
+
+    <div class="modal-card">
+
+        <div class="modal-heading">
+
+            <h2>Create a Group</h2>
+
+            <button class="modal-close" data-close="groupModal">
+                <i class="bi bi-x-lg"></i>
+            </button>
+
+        </div>
+
+        <input
+            type="text"
+            id="groupName"
+            placeholder="Group name..."
+            class="modal-input"
+        >
+
+        <h4>Select Members</h4>
+
+        <div class="group-users" id="groupUsers"></div>
+
+        <button class="modal-submit" id="createGroupSubmit">
+            Create Group
+        </button>
+
+    </div>
+
+</div>
+
+
+<!-- STORY VIEWER -->
+
+<div class="story-viewer" id="storyViewer">
+
+    <button class="story-close" id="storyClose">
+        <i class="bi bi-x-lg"></i>
+    </button>
+
+    <div id="storyContent"></div>
+
+    <div class="story-caption" id="storyCaption"></div>
+
+</div>
+
+
+<!-- CHAT INFO -->
+
+<div class="messenger-modal" id="infoModal">
+
+    <div class="modal-card">
+
+        <div class="modal-heading">
+
+            <h2>Chat Information</h2>
+
+            <button class="modal-close" data-close="infoModal">
+                <i class="bi bi-x-lg"></i>
+            </button>
+
+        </div>
+
+        <div id="chatInfoContent"></div>
+
+    </div>
+
+</div>
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script src="{% static 'js/app.js' %}"></script>
+
+{% endblock %}

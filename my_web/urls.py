@@ -20,4 +20,15 @@ urlpatterns = [
     path("applications/<int:pk>/decide/",views.decide_application,name="decide_application"),
     path("jobs/<int:pk>/applicants/",views.applicants,name="applicants"),
     path("accounts/", include("django.contrib.auth.urls")),
+    path("messenger/", views.messenger, name="messenger"),
+    path("messenger/users/", views.messenger_users, name="messenger_users"),
+    path("messenger/conversations/", views.messenger_conversations, name="messenger_conversations"),
+    path("messenger/conversations/create/", views.create_conversation, name="create_conversation"),
+    path("messenger/messages/", views.messenger_messages, name="messenger_messages"),
+    path("messenger/messages/send/", views.send_message, name="send_message"),
+    path("messenger/messages/<int:pk>/action/", views.message_action, name="message_action"),
+    path("messenger/heartbeat/", views.messenger_heartbeat, name="messenger_heartbeat"),
+    path("messenger/stories/", views.messenger_stories, name="messenger_stories"),
+    path("messenger/stories/create/", views.create_story, name="create_story"),
+
 ]

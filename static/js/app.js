@@ -625,3 +625,1192 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
 });
+
+
+
+
+
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    const $ = (selector) => document.querySelector(selector);
+
+    const container = $(".messenger-container");
+    const chatList = $("#chatList");
+    const searchInput = $("#userSearch");
+    const searchResults = $("#searchResults");
+    const messagesArea = $("#messagesArea");
+    const messageForm = $("#messageForm");
+    const messageInput = $("#messageInput");
+    const fileInput = $("#fileInput");
+    const storyInput = $("#storyInput");
+
+    let activeChatId = null;
+    let activeChat = null;
+    let selectedFile = null;
+    let replyTo = null;
+    let lastMessagesSignature = "";
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recordingStream = null;
+    let usersCache = [];
+    let conversationsCache = [];
+    let polling = false;
+
+
+    // CSRF
+
+    function getCookie(name) {
+        const cookies = document.cookie.split(";");
+
+        for (const cookie of cookies) {
+            const item = cookie.trim();
+
+            if (item.startsWith(name + "=")) {
+                return decodeURIComponent(item.substring(name.length + 1));
+            }
+        }
+
+        return "";
+    }
+
+
+    // API
+
+    async function api(url, options = {}) {
+
+        const settings = {
+            ...options,
+            headers: {
+                "X-CSRFToken": getCookie("csrftoken"),
+                ...options.headers
+            }
+        };
+
+        const response = await fetch(url, settings);
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Something went wrong.");
+        }
+
+        return data;
+    }
+
+
+    function makeForm(data = {}) {
+
+        const form = new FormData();
+
+        Object.entries(data).forEach(([key, value]) => {
+            form.append(key, value);
+        });
+
+        return form;
+    }
+
+
+    // HTML SAFETY
+
+    function escapeHTML(value) {
+
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[char]);
+
+    }
+
+
+    function avatarHTML(url, username) {
+
+        if (url) {
+            return `<img src="${escapeHTML(url)}" alt="${escapeHTML(username)}">`;
+        }
+
+        return `<i class="bi bi-person-fill"></i>`;
+
+    }
+
+
+    function showError(error) {
+        alert(error.message || "Something went wrong.");
+    }
+
+
+    // LOAD USERS
+
+    async function loadUsers(query = "") {
+
+        const data = await api(
+            `/messenger/users/?q=${encodeURIComponent(query)}`
+        );
+
+        usersCache = data.users;
+
+        return data.users;
+
+    }
+
+
+    // SEARCH USERS
+
+    searchInput.addEventListener("input", async () => {
+
+        const query = searchInput.value.trim();
+
+        if (!query) {
+            searchResults.innerHTML = "";
+            searchResults.style.display = "none";
+            return;
+        }
+
+        try {
+
+            const users = await loadUsers(query);
+
+            searchResults.style.display = "block";
+
+            searchResults.innerHTML = "";
+
+            if (!users.length) {
+                searchResults.innerHTML =
+                    '<div class="chat-empty">No users found.</div>';
+                return;
+            }
+
+            users.forEach(user => {
+
+                const button = document.createElement("button");
+
+                button.className = "search-user";
+
+                button.innerHTML = `
+                    <div class="chat-avatar">
+                        ${avatarHTML(user.avatar, user.username)}
+                    </div>
+                    <span>${escapeHTML(user.username)}</span>
+                `;
+
+                button.addEventListener("click", () => {
+                    startPrivateChat(user.id);
+                    searchInput.value = "";
+                    searchResults.innerHTML = "";
+                    searchResults.style.display = "none";
+                });
+
+                searchResults.appendChild(button);
+
+            });
+
+        } catch (error) {
+            showError(error);
+        }
+
+    });
+
+
+    // LOAD CONVERSATIONS
+
+    async function loadConversations() {
+
+        const data = await api("/messenger/conversations/");
+
+        conversationsCache = data.conversations;
+
+        chatList.innerHTML = "";
+
+        $("#chatCount").textContent = data.conversations.length;
+
+        if (!data.conversations.length) {
+
+            chatList.innerHTML =
+                '<div class="chat-empty">No conversations yet.</div>';
+
+            return;
+
+        }
+
+        data.conversations.forEach(chat => {
+
+            const item = document.createElement("button");
+
+            item.className =
+                "chat-item" +
+                (activeChatId === chat.id ? " active" : "");
+
+            item.innerHTML = `
+
+                <div class="chat-avatar">
+
+                    ${avatarHTML(chat.avatar, chat.name)}
+
+                </div>
+
+                <div class="chat-item-info">
+
+                    <h4>${escapeHTML(chat.name)}</h4>
+
+                    <p>${escapeHTML(chat.last_message)}</p>
+
+                </div>
+
+                ${chat.is_group
+                    ? '<i class="bi bi-people"></i>'
+                    : '<i class="bi bi-chat"></i>'
+                }
+
+            `;
+
+            item.addEventListener("click", () => {
+                openChat(chat);
+            });
+
+            chatList.appendChild(item);
+
+        });
+
+    }
+
+
+    // START PRIVATE CHAT
+
+    async function startPrivateChat(userId) {
+
+        try {
+
+            const data = await api(
+                "/messenger/conversations/create/",
+                {
+                    method: "POST",
+                    body: makeForm({ user_id: userId })
+                }
+            );
+
+            await loadConversations();
+
+            const chat = conversationsCache.find(
+                item => item.id === data.id
+            );
+
+            if (chat) {
+                openChat(chat);
+            }
+
+        } catch (error) {
+            showError(error);
+        }
+
+    }
+
+
+    // OPEN CHAT
+
+    function openChat(chat) {
+
+        activeChatId = chat.id;
+        activeChat = chat;
+
+        lastMessagesSignature = "";
+
+        $("#welcomeScreen").hidden = true;
+        $("#activeChat").hidden = false;
+
+        $("#headerName").textContent = chat.name;
+
+        $("#headerAvatar").innerHTML =
+            avatarHTML(chat.avatar, chat.name);
+
+        $("#headerStatus").textContent =
+            chat.is_group ? "Group conversation" : "Conversation";
+
+        container.classList.add("chat-open");
+
+        loadMessages(true);
+
+        loadConversations();
+
+    }
+
+
+    // LOAD MESSAGES
+
+    async function loadMessages(forceScroll = false) {
+
+        if (!activeChatId || polling) return;
+
+        polling = true;
+
+        try {
+
+            const data = await api(
+                `/messenger/messages/?chat_id=${activeChatId}`
+            );
+
+            const signature = JSON.stringify(data.messages);
+
+            if (signature === lastMessagesSignature) {
+                return;
+            }
+
+            const nearBottom =
+                messagesArea.scrollHeight -
+                messagesArea.scrollTop -
+                messagesArea.clientHeight < 120;
+
+            lastMessagesSignature = signature;
+
+            messagesArea.innerHTML = "";
+
+            if (!data.messages.length) {
+
+                messagesArea.innerHTML = `
+                    <div class="messages-empty">
+                        <i class="bi bi-chat-dots"></i>
+                        <p>Start your conversation.</p>
+                    </div>
+                `;
+
+                return;
+
+            }
+
+            data.messages.forEach(message => {
+                renderMessage(message);
+            });
+
+            if (forceScroll || nearBottom) {
+                messagesArea.scrollTop = messagesArea.scrollHeight;
+            }
+
+        } catch (error) {
+
+            console.error(error);
+
+        } finally {
+
+            polling = false;
+
+        }
+
+    }
+
+
+    // RENDER MESSAGE
+
+    function renderMessage(message) {
+
+        const mine = Number(message.sender_id) === CURRENT_USER_ID;
+
+        const row = document.createElement("div");
+
+        row.className = "message-row" + (mine ? " mine" : "");
+
+        const content = escapeHTML(message.content);
+
+        const file = renderAttachment(message.file, message.file_name);
+
+        const reply = message.reply_content
+            ? `<div class="reply-quote">${escapeHTML(message.reply_content)}</div>`
+            : "";
+
+        row.innerHTML = `
+
+            <div class="message-bubble">
+
+                ${!mine && activeChat?.is_group
+                    ? `<span class="message-sender">${escapeHTML(message.sender)}</span>`
+                    : ""
+                }
+
+                ${reply}
+
+                <div class="message-content">
+                    ${message.is_deleted ? '<i>This message was deleted.</i>' : content}
+                </div>
+
+                ${file}
+
+                <div class="message-meta">
+                    ${message.edited ? "Edited · " : ""}
+                    ${escapeHTML(message.time)}
+                </div>
+
+                <div class="message-actions">
+
+                    <button data-action="reply" title="Reply">
+                        <i class="bi bi-reply"></i>
+                    </button>
+
+                    ${mine && !message.is_deleted ? `
+
+                        <button data-action="edit" title="Edit">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+
+                        <button data-action="delete" title="Delete">
+                            <i class="bi bi-trash"></i>
+                        </button>
+
+                    ` : ""}
+
+                </div>
+
+            </div>
+
+        `;
+
+        const buttons = row.querySelectorAll("[data-action]");
+
+        buttons.forEach(button => {
+
+            button.addEventListener("click", () => {
+
+                const action = button.dataset.action;
+
+                if (action === "reply") {
+                    setReply(message);
+                }
+
+                if (action === "edit") {
+                    editMessage(message);
+                }
+
+                if (action === "delete") {
+                    deleteMessage(message);
+                }
+
+            });
+
+        });
+
+        messagesArea.appendChild(row);
+
+    }
+
+
+    // ATTACHMENT
+
+    function renderAttachment(url, filename) {
+
+        if (!url) return "";
+
+        const safeUrl = escapeHTML(url);
+
+        const extension = (filename || "").split(".").pop().toLowerCase();
+
+        if (["jpg", "jpeg", "png", "gif", "webp"].includes(extension)) {
+
+            return `
+                <a class="message-file" href="${safeUrl}" target="_blank">
+                    <img src="${safeUrl}" alt="Shared image" loading="lazy">
+                </a>
+            `;
+
+        }
+
+        if (["mp4", "webm", "mov"].includes(extension)) {
+
+            return `
+                <div class="message-file">
+                    <video controls preload="metadata">
+                        <source src="${safeUrl}">
+                    </video>
+                </div>
+            `;
+
+        }
+
+        if (["mp3", "wav", "ogg", "m4a", "webm"].includes(extension)) {
+
+            return `
+                <div class="message-file">
+                    <audio controls preload="metadata">
+                        <source src="${safeUrl}">
+                    </audio>
+                </div>
+            `;
+
+        }
+
+        return `
+            <a class="message-file" href="${safeUrl}" download>
+                <i class="bi bi-file-earmark-arrow-down"></i>
+                ${escapeHTML(filename || "Download file")}
+            </a>
+        `;
+
+    }
+
+
+    // SEND MESSAGE
+
+    messageForm.addEventListener("submit", async event => {
+
+        event.preventDefault();
+
+        if (!activeChatId) return;
+
+        const content = messageInput.value.trim();
+
+        if (!content && !selectedFile) return;
+
+        const form = makeForm({
+            chat_id: activeChatId,
+            content: content,
+            reply_to: replyTo || ""
+        });
+
+        if (selectedFile) {
+            form.append("attachment", selectedFile);
+        }
+
+        const button = $("#sendButton");
+
+        button.disabled = true;
+
+        try {
+
+            await api("/messenger/messages/send/", {
+                method: "POST",
+                body: form
+            });
+
+            messageInput.value = "";
+
+            selectedFile = null;
+
+            fileInput.value = "";
+
+            $("#attachmentPreview").hidden = true;
+
+            cancelReply();
+
+            await loadMessages(true);
+
+            await loadConversations();
+
+        } catch (error) {
+
+            showError(error);
+
+        } finally {
+
+            button.disabled = false;
+
+        }
+
+    });
+
+
+    // SELECT FILE
+
+    fileInput.addEventListener("change", () => {
+
+        const file = fileInput.files[0];
+
+        if (!file) return;
+
+        if (file.size > 25 * 1024 * 1024) {
+
+            alert("Maximum file size is 25 MB.");
+
+            fileInput.value = "";
+
+            return;
+
+        }
+
+        selectedFile = file;
+
+        $("#attachmentName").textContent = file.name;
+
+        $("#attachmentPreview").hidden = false;
+
+    });
+
+
+    $("#removeAttachment").addEventListener("click", () => {
+
+        selectedFile = null;
+
+        fileInput.value = "";
+
+        $("#attachmentPreview").hidden = true;
+
+    });
+
+
+    // REPLY
+
+    function setReply(message) {
+
+        replyTo = message.id;
+
+        $("#replyText").textContent =
+            message.content || "Attachment";
+
+        $("#replyPreview").hidden = false;
+
+        messageInput.focus();
+
+    }
+
+
+    function cancelReply() {
+
+        replyTo = null;
+
+        $("#replyPreview").hidden = true;
+
+    }
+
+
+    $("#cancelReply").addEventListener("click", cancelReply);
+
+
+    // EDIT MESSAGE
+
+    async function editMessage(message) {
+
+        const content = prompt(
+            "Edit your message:",
+            message.content
+        );
+
+        if (content === null || !content.trim()) return;
+
+        try {
+
+            await api(
+                `/messenger/messages/${message.id}/action/`,
+                {
+                    method: "POST",
+                    body: makeForm({
+                        action: "edit",
+                        content: content.trim()
+                    })
+                }
+            );
+
+            lastMessagesSignature = "";
+
+            await loadMessages();
+
+        } catch (error) {
+
+            showError(error);
+
+        }
+
+    }
+
+
+    // DELETE MESSAGE
+
+    async function deleteMessage(message) {
+
+        if (!confirm("Delete this message?")) return;
+
+        try {
+
+            await api(
+                `/messenger/messages/${message.id}/action/`,
+                {
+                    method: "POST",
+                    body: makeForm({
+                        action: "delete"
+                    })
+                }
+            );
+
+            lastMessagesSignature = "";
+
+            await loadMessages();
+
+        } catch (error) {
+
+            showError(error);
+
+        }
+
+    }
+
+
+    // VOICE RECORDING
+
+    $("#voiceButton").addEventListener("click", async () => {
+
+        if (mediaRecorder && mediaRecorder.state === "recording") {
+            stopRecording();
+            return;
+        }
+
+        if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+
+            alert("Voice recording is not supported by your browser.");
+
+            return;
+
+        }
+
+        try {
+
+            recordingStream = await navigator.mediaDevices.getUserMedia({
+                audio: true
+            });
+
+            mediaRecorder = new MediaRecorder(recordingStream);
+
+            audioChunks = [];
+
+            mediaRecorder.ondataavailable = event => {
+
+                if (event.data.size > 0) {
+                    audioChunks.push(event.data);
+                }
+
+            };
+
+            mediaRecorder.onstop = async () => {
+
+                const blob = new Blob(audioChunks, {
+                    type: mediaRecorder.mimeType || "audio/webm"
+                });
+
+                const extension = blob.type.includes("ogg") ? "ogg" : "webm";
+
+                const voiceFile = new File(
+                    [blob],
+                    `voice-message-${Date.now()}.${extension}`,
+                    { type: blob.type }
+                );
+
+                recordingStream.getTracks().forEach(track => track.stop());
+
+                recordingStream = null;
+
+                $("#recordingStatus").hidden = true;
+
+                $("#voiceButton").classList.remove("recording");
+
+                if (voiceFile.size && activeChatId) {
+                    await sendVoice(voiceFile);
+                }
+
+            };
+
+            mediaRecorder.start();
+
+            $("#recordingStatus").hidden = false;
+
+            $("#voiceButton").classList.add("recording");
+
+        } catch (error) {
+
+            alert("Microphone access was denied.");
+
+        }
+
+    });
+
+
+    function stopRecording() {
+
+        if (mediaRecorder && mediaRecorder.state === "recording") {
+            mediaRecorder.stop();
+        }
+
+    }
+
+
+    $("#stopRecording").addEventListener("click", stopRecording);
+
+
+    $("#cancelRecording").addEventListener("click", () => {
+
+        if (mediaRecorder && mediaRecorder.state === "recording") {
+
+            mediaRecorder.onstop = () => {
+
+                if (recordingStream) {
+                    recordingStream.getTracks().forEach(track => track.stop());
+                }
+
+                recordingStream = null;
+
+                $("#recordingStatus").hidden = true;
+
+                $("#voiceButton").classList.remove("recording");
+
+            };
+
+            mediaRecorder.stop();
+
+        }
+
+    });
+
+
+    async function sendVoice(file) {
+
+        const form = makeForm({
+            chat_id: activeChatId,
+            content: ""
+        });
+
+        form.append("attachment", file);
+
+        try {
+
+            await api("/messenger/messages/send/", {
+                method: "POST",
+                body: form
+            });
+
+            await loadMessages(true);
+
+            await loadConversations();
+
+        } catch (error) {
+
+            showError(error);
+
+        }
+
+    }
+
+
+    // GROUP CREATION
+
+    async function openGroupModal() {
+
+        try {
+
+            const users = await loadUsers();
+
+            const groupUsers = $("#groupUsers");
+
+            groupUsers.innerHTML = "";
+
+            users.forEach(user => {
+
+                const label = document.createElement("label");
+
+                label.className = "group-user";
+
+                label.innerHTML = `
+                    <span>${escapeHTML(user.username)}</span>
+                    <input type="checkbox" value="${user.id}">
+                `;
+
+                groupUsers.appendChild(label);
+
+            });
+
+            $("#groupModal").classList.add("show");
+
+        } catch (error) {
+
+            showError(error);
+
+        }
+
+    }
+
+
+    $("#createGroupBtn").addEventListener("click", openGroupModal);
+
+    $("#createGroupSubmit").addEventListener("click", async () => {
+
+        const title = $("#groupName").value.trim();
+
+        const members = [
+            ...$("#groupUsers").querySelectorAll("input:checked")
+        ].map(input => input.value);
+
+        if (!title) {
+            alert("Enter a group name.");
+            return;
+        }
+
+        if (!members.length) {
+            alert("Select at least one member.");
+            return;
+        }
+
+        const form = makeForm({ title });
+
+        members.forEach(id => form.append("members[]", id));
+
+        try {
+
+            const data = await api(
+                "/messenger/conversations/create/",
+                {
+                    method: "POST",
+                    body: form
+                }
+            );
+
+            $("#groupModal").classList.remove("show");
+
+            $("#groupName").value = "";
+
+            await loadConversations();
+
+            const chat = conversationsCache.find(
+                item => item.id === data.id
+            );
+
+            if (chat) openChat(chat);
+
+        } catch (error) {
+
+            showError(error);
+
+        }
+
+    });
+
+
+    // MODAL CLOSE
+
+    document.querySelectorAll("[data-close]").forEach(button => {
+
+        button.addEventListener("click", () => {
+
+            document
+                .getElementById(button.dataset.close)
+                .classList.remove("show");
+
+        });
+
+    });
+
+
+    // STORIES
+
+    async function loadStories() {
+
+        try {
+
+            const data = await api("/messenger/stories/");
+
+            const list = $("#storiesList");
+
+            list.innerHTML = "";
+
+            data.stories.forEach(story => {
+
+                const item = document.createElement("div");
+
+                item.className = "story-item";
+
+                item.innerHTML = `
+                    <div class="story-ring">
+                        ${avatarHTML(story.avatar, story.username)}
+                    </div>
+                    <span>${escapeHTML(story.username)}</span>
+                `;
+
+                item.addEventListener("click", () => {
+                    showStory(story);
+                });
+
+                list.appendChild(item);
+
+            });
+
+            if (!data.stories.length) {
+                list.innerHTML =
+                    '<div class="story-loading">No stories yet.</div>';
+            }
+
+        } catch (error) {
+
+            console.error(error);
+
+        }
+
+    }
+
+
+    function showStory(story) {
+
+        const content = $("#storyContent");
+
+        content.innerHTML = "";
+
+        const url = escapeHTML(story.media);
+
+        if (story.is_video) {
+
+            content.innerHTML = `
+                <video controls autoplay>
+                    <source src="${url}">
+                </video>
+            `;
+
+        } else {
+
+            content.innerHTML = `
+                <img src="${url}" alt="Story">
+            `;
+
+        }
+
+        $("#storyCaption").textContent = story.caption;
+
+        $("#storyViewer").classList.add("show");
+
+    }
+
+
+    $("#storyClose").addEventListener("click", () => {
+
+        $("#storyViewer").classList.remove("show");
+
+        $("#storyContent").innerHTML = "";
+
+    });
+
+
+    storyInput.addEventListener("change", async () => {
+
+        const file = storyInput.files[0];
+
+        if (!file) return;
+
+        if (file.size > 25 * 1024 * 1024) {
+
+            alert("Maximum file size is 25 MB.");
+
+            storyInput.value = "";
+
+            return;
+
+        }
+
+        const form = makeForm();
+
+        form.append("media", file);
+
+        try {
+
+            await api("/messenger/stories/create/", {
+                method: "POST",
+                body: form
+            });
+
+            storyInput.value = "";
+
+            await loadStories();
+
+        } catch (error) {
+
+            showError(error);
+
+        }
+
+    });
+
+
+    // CHAT INFORMATION
+
+    $("#chatInfoBtn").addEventListener("click", () => {
+
+        if (!activeChat) return;
+
+        $("#chatInfoContent").innerHTML = `
+
+            <h3>${escapeHTML(activeChat.name)}</h3>
+
+            <p>${activeChat.is_group ? "Group Conversation" : "Private Conversation"}</p>
+
+            <p>Conversation ID: ${activeChat.id}</p>
+
+        `;
+
+        $("#infoModal").classList.add("show");
+
+    });
+
+
+    // MOBILE NAVIGATION
+
+    $("#mobileBack").addEventListener("click", () => {
+
+        container.classList.remove("chat-open");
+
+    });
+
+
+    $("#newChatBtn").addEventListener("click", () => {
+
+        searchInput.focus();
+
+        searchInput.scrollIntoView({
+            behavior: "smooth",
+            block: "center"
+        });
+
+    });
+
+
+    // HEARTBEAT
+
+    async function heartbeat() {
+
+        try {
+
+            await api("/messenger/heartbeat/", {
+                method: "POST",
+                body: makeForm()
+            });
+
+        } catch (error) {
+
+            console.error(error);
+
+        }
+
+    }
+
+
+    // INITIAL LOAD
+
+    async function initializeMessenger() {
+
+        await heartbeat();
+
+        await Promise.all([
+            loadConversations(),
+            loadStories(),
+            loadUsers()
+        ]);
+
+        setInterval(heartbeat, 30000);
+
+        setInterval(async () => {
+
+            await loadConversations();
+
+            await loadStories();
+
+            if (activeChatId) {
+                await loadMessages();
+            }
+
+        }, 3000);
+
+    }
+
+
+    initializeMessenger().catch(showError);
+
+});
