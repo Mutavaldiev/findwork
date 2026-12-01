@@ -4,11 +4,10 @@ from .models import *
 
 
 class RegisterForm(UserCreationForm):
+    email = forms.EmailField(required=True)
     class Meta:
         model = CustomUser
         fields = ["username", "email"]
-
-
 
 
 class LoginForm(AuthenticationForm):

@@ -7,9 +7,19 @@ from .models import *
 
 @admin.register(CustomUser)
 class CustomUserAdmin(UserAdmin):
-    list_display = ("id","username","email","is_verified","is_active","is_staff")
-    list_filter = ("is_verified","is_active","is_staff")
-    search_fields = ("username","email")
+
+    list_display = ("id","username","email","phone_number","is_verified","is_active","is_staff",)
+    list_filter = ("is_verified","is_active","is_staff",)
+    search_fields = ("username","email","phone_number",)
+    fieldsets = UserAdmin.fieldsets + (
+        ("Additional Information", {
+            "fields": ("phone_number","age","avatar","is_verified","last_seen",)}),)
+
+    add_fieldsets = UserAdmin.add_fieldsets + (
+        ("Additional Information", {
+            "fields": ("email","phone_number","age","avatar",)}),)
+
+
 
 
 

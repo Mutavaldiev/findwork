@@ -4,7 +4,7 @@
 {% block title %}Messenger | FindWork{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<link rel="stylesheet" href="{% static 'style.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -331,7 +331,9 @@
 
 
 {% block extra_js %}
-
-<script src="{% static 'js/app.js' %}"></script>
-
+<script>
+    window.CURRENT_USER_ID = {{ request.user.id }};
+</script>
 {% endblock %}
+
+
