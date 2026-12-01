@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Create Company | WorkTeam{% endblock %}
+
+{% block content %}
+<section class="page-section">
+    <div class="container narrow-container">
+        <div class="page-heading reveal">
+            <span class="eyebrow" data-i18n="company_setup">COMPANY SETUP</span>
+            <h1 data-i18n="create_company">Create your company or team</h1>
+            <p data-i18n="company_description">Introduce your team to people looking for opportunities.</p>
+        </div>
+
+        <div class="form-card reveal">
+            <form method="post" enctype="multipart/form-data" class="styled-form">
+                {% csrf_token %}
+
+                <div class="logo-upload">
+                    <div class="logo-preview" id="logoPreview">
+                        <i class="bi bi-buildings"></i>
+                    </div>
+                    <label class="upload-label">
+                        <span data-i18n="upload_logo">Upload company logo</span>
+                        <input type="file" name="logo" id="logoInput" accept="image/*">
+                    </label>
+                </div>
+
+                {% for field in form %}
+                    {% if field.name != "logo" %}
+                    <div class="form-group">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+                    </div>
+                    {% endif %}
+                {% endfor %}
+
+                {% for error in form.logo.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+
+                <button type="submit" class="btn btn-primary btn-large w-100" data-i18n="create_company">Create company</button>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

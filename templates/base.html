@@ -1,0 +1,134 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="tg" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#635bff">
+
+    <title>{% block title %}WorkTeam{% endblock %}</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body>
+<div class="page-loader" id="pageLoader">
+    <div class="loader-content">
+        <div class="loader-logo"><i class="bi bi-briefcase-fill"></i></div>
+        <div class="loader-spinner"></div>
+        <h4 data-i18n="please_wait">Please wait...</h4>
+        <p data-i18n="preparing">Preparing your experience</p>
+    </div>
+</div>
+
+<header class="main-header">
+    <nav class="navbar">
+        <div class="container nav-container">
+            <a href="{% url 'home' %}" class="brand">
+                <span class="brand-icon"><i class="bi bi-briefcase-fill"></i></span>
+                Work<span>Team</span>
+            </a>
+
+            <button class="mobile-menu-btn" id="menuToggle" aria-label="Open menu">
+                <i class="bi bi-list"></i>
+            </button>
+
+            <div class="nav-menu" id="navbarMenu">
+                <div class="nav-links">
+                    <a href="{% url 'home' %}" data-i18n="nav_jobs">Find Jobs</a>
+
+                    {% if user.is_authenticated %}
+                    <a href="{% url 'my_jobs' %}" data-i18n="nav_my_jobs">My Jobs</a>
+                    <a href="{% url 'company_create' %}" data-i18n="nav_company">Create Company</a>
+                    <a href="{% url 'job_create' %}" data-i18n="nav_post_job">Post a Job</a>
+                    {% endif %}
+                </div>
+
+                <div class="nav-tools">
+                    <div class="language-menu">
+                        <i class="bi bi-translate"></i>
+                        <select id="languageSelect" aria-label="Language">
+                            <option value="tg">Тоҷикӣ</option>
+                            <option value="ru">Русский</option>
+                            <option value="en">English</option>
+                        </select>
+                    </div>
+
+                    <button class="theme-toggle" id="themeToggle" aria-label="Change theme">
+                        <i class="bi bi-moon-stars-fill"></i>
+                    </button>
+
+                    {% if user.is_authenticated %}
+                        <a href="{% url 'profile' %}" class="profile-link">
+                            <i class="bi bi-person-circle"></i>
+                            {{ user.username }}
+                        </a>
+
+                        <form method="post" action="{% url 'logout' %}">
+                            {% csrf_token %}
+                            <button class="btn btn-small btn-outline" type="submit" data-i18n="logout">Logout</button>
+                        </form>
+                    {% else %}
+                        <a href="{% url 'login' %}" class="btn btn-small btn-outline" data-i18n="login">Login</a>
+                        <a href="{% url 'register' %}" class="btn btn-small btn-primary register-link" data-i18n="register">Register</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+</header>
+
+<main>
+    <div class="container messages-container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="main-footer">
+    <div class="container">
+        <div class="footer-top">
+            <div>
+                <a href="{% url 'home' %}" class="brand footer-brand">Work<span>Team</span></a>
+                <p data-i18n="footer_text">Find opportunities. Build your future.</p>
+            </div>
+            <div class="footer-links">
+                <a href="{% url 'home' %}" data-i18n="nav_jobs">Find Jobs</a>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'my_jobs' %}" data-i18n="nav_my_jobs">My Jobs</a>
+                    <a href="{% url 'profile' %}" data-i18n="profile">Profile</a>
+                {% else %}
+                    <a href="{% url 'login' %}" data-i18n="login">Login</a>
+                    <a href="{% url 'register' %}" data-i18n="register">Register</a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <span>© {% now "Y" %} WorkTeam. All rights reserved.</span>
+            <span data-i18n="footer_made">Made for opportunities.</span>
+        </div>
+    </div>
+</footer>
+
+<button class="back-to-top" id="backToTop" aria-label="Back to top">
+    <i class="bi bi-arrow-up"></i>
+</button>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{% static 'js/app.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

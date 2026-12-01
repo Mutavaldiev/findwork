@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Applicants | WorkTeam{% endblock %}
+
+{% block content %}
+<section class="page-section">
+    <div class="container">
+        <div class="page-heading reveal">
+            <span class="eyebrow" data-i18n="team_management">TEAM MANAGEMENT</span>
+            <h1 data-i18n="applicants">Applicants</h1>
+            <p>{{ job.title }} — {{ job.company.name }}</p>
+        </div>
+
+        <div class="applicant-list">
+            {% for application in applications %}
+            <div class="applicant-card reveal">
+                <div class="applicant-avatar"><i class="bi bi-person-fill"></i></div>
+
+                <div class="applicant-info">
+                    <h3>{{ application.full_name }}</h3>
+                    <p>{{ application.age }} years old · {{ application.phone_number }}</p>
+                    <small>{{ application.applied_at|date:"d M Y, H:i" }}</small>
+                </div>
+
+                <div class="applicant-actions">
+                    <span class="status-badge status-{{ application.status }}">{{ application.get_status_display }}</span>
+
+                    {% if application.status == "pending" %}
+                    <form method="post" action="{% url 'decide_application' application.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="status" value="accepted">
+                        <button type="submit" class="btn btn-success-soft btn-sm">
+                            <i class="bi bi-check-lg"></i> <span data-i18n="accept">Accept</span>
+                        </button>
+                    </form>
+
+                    <form method="post" action="{% url 'decide_application' application.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="status" value="rejected">
+                        <button type="submit" class="btn btn-danger-soft btn-sm">
+                            <i class="bi bi-x-lg"></i> <span data-i18n="reject">Reject</span>
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="empty-state">
+                <i class="bi bi-people"></i>
+                <h3 data-i18n="no_applicants">No applicants yet</h3>
+                <p data-i18n="applicants_empty_text">Applications will appear here.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

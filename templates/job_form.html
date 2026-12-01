@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Post a Job | WorkTeam{% endblock %}
+
+{% block content %}
+<section class="page-section">
+    <div class="container narrow-container">
+        <div class="page-heading reveal">
+            <span class="eyebrow" data-i18n="job_creation">JOB CREATION</span>
+            <h1 data-i18n="post_opportunity">Post a new opportunity</h1>
+            <p data-i18n="job_form_description">Share the details and find the right people for your team.</p>
+        </div>
+
+        <div class="form-card reveal">
+            <form method="post" class="styled-form">
+                {% csrf_token %}
+
+                {% for field in form %}
+                    <div class="form-group">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}
+                        {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+                    </div>
+                {% endfor %}
+
+                {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
+
+                <button type="submit" class="btn btn-primary btn-large w-100">
+                    <i class="bi bi-send"></i>
+                    <span data-i18n="publish_job">Publish job</span>
+                </button>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}
