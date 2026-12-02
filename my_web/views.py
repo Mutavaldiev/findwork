@@ -1,3 +1,4 @@
+import code
 from datetime import timedelta
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
@@ -37,7 +38,7 @@ def register(request):
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
             link = request.build_absolute_uri(reverse("activate", kwargs={"uidb64": uid, "token": token}))
-            send_mail("Activate Your Account", f"Click this link to activate your account:\n{link}", None, [user.email])
+            send_mail("Activate Your Account", f"Click this link to activate your account:\n{code}", None, [user.email])
             messages.success(request, "Check your email.")
             return redirect("login")
     else:

@@ -10,6 +10,9 @@ class RegisterForm(UserCreationForm):
         fields = ["username", "email"]
 
 
+
+
+
 class LoginForm(AuthenticationForm):
     username = forms.CharField()
     password = forms.CharField( widget=forms.PasswordInput)

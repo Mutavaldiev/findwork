@@ -136,6 +136,7 @@ class Message(models.Model):
 
 
 
+
 class Story(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name="stories")
     media = models.FileField(upload_to="stories/")
