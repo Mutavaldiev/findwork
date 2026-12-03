@@ -1,5 +1,10 @@
 from django.urls import path, include
 from . import views
+from django.contrib.auth import views as auth_views
+from django.urls import reverse_lazy
+
+
+
 
 
 urlpatterns = [
@@ -30,5 +35,10 @@ urlpatterns = [
     path("messenger/heartbeat/", views.messenger_heartbeat, name="messenger_heartbeat"),
     path("messenger/stories/", views.messenger_stories, name="messenger_stories"),
     path("messenger/stories/create/", views.create_story, name="create_story"),
+    path("accounts/verify/", views.verify_email, name="verify_email"),
+    path("accounts/forgot-password/",auth_views.PasswordResetView.as_view(    template_name="password_reset_form.html",    email_template_name="password_reset_email.html",    success_url=reverse_lazy("password_reset_done"),),name="forgot_password",),
+    path("accounts/password_reset/done/",auth_views.PasswordResetDoneView.as_view(    template_name="password_reset_done.html",),name="password_reset_done",),
+    path("accounts/reset/<uidb64>/<token>/",auth_views.PasswordResetConfirmView.as_view(    template_name="password_reset_confirm.html",    success_url=reverse_lazy("password_reset_complete"),),name="password_reset_confirm",),
+    path("accounts/reset/done/",auth_views.PasswordResetCompleteView.as_view(    template_name="password_reset_complete.html",),name="password_reset_complete",),
 
 ]

@@ -1,5 +1,5 @@
-import code
 from datetime import timedelta
+from random import randint
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth import login, logout, get_user_model
@@ -24,47 +24,47 @@ User = get_user_model()
 
 
 
-
-
-
-def register(request):
-    if request.method == "POST":
-        form = RegisterForm(request.POST)
-        if form.is_valid():
-            user = form.save(commit=False)
-            user.is_active = False
-            user.is_verified = False
-            user.save()
-            uid = urlsafe_base64_encode(force_bytes(user.pk))
-            token = default_token_generator.make_token(user)
-            link = request.build_absolute_uri(reverse("activate", kwargs={"uidb64": uid, "token": token}))
-            send_mail("Activate Your Account", f"Click this link to activate your account:\n{code}", None, [user.email])
-            messages.success(request, "Check your email.")
-            return redirect("login")
-    else:
-        form = RegisterForm()
-    return render(request, "register.html", {"form": form})
-
-
-
-
-
-
-
-def activate(request, uidb64, token):
-    try:
-        uid = urlsafe_base64_decode(uidb64).decode()
-        user = User.objects.get(pk=uid)
-    except (TypeError, ValueError, OverflowError, User.DoesNotExist):
-        user = None
-    if user and default_token_generator.check_token(user, token):
-        user.is_active = True
-        user.is_verified = True
+def registraion(request):
+    if request.method == 'POST':
+        username = request.POST.get("username")
+        email = request.POST.get("email")
+        password = request.POST.get("password")
+        user = User.objects.create_user(username=username,email=email,password=password,is_active=False)
         user.save()
-        messages.success(request, "Account activated.")
-        return redirect("login")
-    messages.error(request, "Invalid activation link.")
-    return redirect("register")
+        code = str(randint(100000, 999999))
+        EmailConfirm.objects.update_or_create( user = user, code = code)
+        send_mail(
+            "Confirm your email",
+            f"Your code {code}",
+            'norep1y@softc1ub.tj',
+            [user.email]
+        )
+        return redirect('confirm_email')
+    return render(request, "registration.html")
+
+
+
+def confirm_email(request):
+    if request.method == 'POST':
+        username = request.POST.get("username")
+        code = request.POST.get("code")
+        user = User.objects.filter(username = username).first()
+        code_obj = EmailConfirm.objects.filter(user = user).first()
+    
+        if code_obj.code == code:
+            user.is_active = True
+            user.save()
+            login(request, user)
+            return redirect('profile')
+        else:
+            return redirect("confirm_email")
+    return render(request, 'confirm_email.html')
+    
+
+
+
+
+
 
 
 
@@ -81,7 +81,6 @@ def user_login(request):
     else:
         form = LoginForm(request)
     return render(request, "login.html", {"form": form})
-
 
 
 
@@ -217,34 +216,6 @@ def deactivate_job(request, pk):
 
 
 
-@login_required
-def join_job(request, pk):
-    job = get_object_or_404(JobVacancy, pk=pk, is_active=True)
-    if job.author == request.user:
-        messages.error(request, "You cannot apply for your own job.")
-        return redirect("job_detail", pk=pk)
-    if JobApplication.objects.filter(job=job, applicant=request.user).exists():
-        messages.error(request, "You have already applied.")
-        return redirect("job_detail", pk=pk)
-    if JobApplication.objects.filter(applicant=request.user, status="pending").count() >= 10:
-        messages.error(request, "You cannot have more than 10 pending applications.")
-        return redirect("job_detail", pk=pk)
-    if request.method == "POST":
-        form = ApplicationForm(request.POST)
-        if form.is_valid():
-            application = form.save(commit=False)
-            application.job = job
-            application.applicant = request.user
-            try:
-                application.save()
-                messages.success(request, "Application submitted.")
-                return redirect("my_jobs")
-            except IntegrityError:
-                messages.error(request, "You have already applied.")
-                return redirect("job_detail", pk=pk)
-    else:
-        form = ApplicationForm()
-    return render(request, "application.html", {"form": form, "job": job})
 
 
 
@@ -252,12 +223,6 @@ def join_job(request, pk):
 
 
 
-
-@login_required
-def my_jobs(request):
-    my_applications = JobApplication.objects.filter(applicant=request.user).select_related("job", "job__company").order_by("-applied_at")
-    created_jobs = JobVacancy.objects.filter(author=request.user).select_related("company").order_by("-created_at")
-    return render(request, "my_jobs.html", {"my_applications": my_applications, "created_jobs": created_jobs})
 
 
 
@@ -298,28 +263,6 @@ def applicants(request, pk):
 
 
 
-@login_required
-@require_POST
-def decide_application(request, pk):
-    application = get_object_or_404(JobApplication.objects.select_related("job"), pk=pk)
-    job = application.job
-    status = request.POST.get("status")
-    if job.author != request.user and not request.user.is_staff:
-        return render(request, "403.html", status=403)
-    if status not in ["accepted", "rejected"]:
-        messages.error(request, "Invalid status.")
-        return redirect("applicants", pk=job.pk)
-    if application.status != "pending":
-        messages.error(request, "Application already processed.")
-        return redirect("applicants", pk=job.pk)
-    if status == "accepted" and JobApplication.objects.filter(job=job, status="accepted").count() >= job.required_people:
-        messages.error(request, "Required workers reached.")
-        return redirect("applicants", pk=job.pk)
-    application.status = status
-    application.save()
-    messages.success(request, "Application status updated.")
-    return redirect("applicants", pk=job.pk)
-
 
 
 
@@ -348,233 +291,3 @@ def profile(request):
 
 
 
-
-
-@login_required
-def messenger(request):
-    return render(request, "messenger.html")
-
-
-
-
-
-
-
-
-
-@login_required
-def messenger_users(request):
-    users = User.objects.exclude(id=request.user.id).order_by("username")
-    search = request.GET.get("q", "").strip()
-    if search:
-        users = users.filter(Q(username__icontains=search) | Q(first_name__icontains=search) | Q(last_name__icontains=search))
-    data = []
-    for user in users[:100]:
-        last_seen = getattr(user, "last_seen", None)
-        data.append({
-            "id": user.id,
-            "username": user.username,
-            "avatar": user.avatar.url if user.avatar else "",
-            "online": bool(last_seen and last_seen >= timezone.now() - timedelta(minutes=2)),
-            "last_seen": timezone.localtime(last_seen).strftime("%d %b %Y, %H:%M") if last_seen else "Never",
-        })
-    return JsonResponse({"users": data})
-
-
-
-
-
-
-
-
-
-@login_required
-def messenger_conversations(request):
-    conversations = request.user.conversations.prefetch_related("participants").order_by("-updated_at")
-    data = []
-    for chat in conversations:
-        other = chat.participants.exclude(id=request.user.id).first()
-        name = chat.title if chat.is_group else (other.username if other else "Unknown")
-        avatar = "" if chat.is_group else (other.avatar.url if other and other.avatar else "")
-        last_message = chat.messages.last()
-        if not last_message:
-            last_message_text = "Start a conversation"
-        elif last_message.is_deleted:
-            last_message_text = "Message deleted"
-        elif last_message.attachment:
-            last_message_text = "Attachment"
-        else:
-            last_message_text = last_message.content
-        data.append({"id": chat.id, "name": name, "avatar": avatar, "is_group": chat.is_group, "last_message": last_message_text})
-    return JsonResponse({"conversations": data})
-
-
-
-
-
-
-
-
-
-@login_required
-@require_POST
-def create_conversation(request):
-    user_id = request.POST.get("user_id")
-    title = request.POST.get("title", "").strip()
-    member_ids = request.POST.getlist("members[]")
-    if user_id:
-        other = get_object_or_404(User, id=user_id)
-        if other == request.user:
-            return JsonResponse({"error": "Invalid user."}, status=400)
-        for chat in request.user.conversations.filter(is_group=False):
-            if chat.participants.filter(id=other.id).exists() and chat.participants.count() == 2:
-                return JsonResponse({"id": chat.id})
-        chat = Conversation.objects.create()
-        chat.participants.add(request.user, other)
-        return JsonResponse({"id": chat.id})
-    if not title:
-        return JsonResponse({"error": "Group name is required."}, status=400)
-    chat = Conversation.objects.create(title=title, is_group=True)
-    chat.participants.add(request.user)
-    for member_id in member_ids:
-        member = User.objects.filter(id=member_id).first()
-        if member and member != request.user:
-            chat.participants.add(member)
-    return JsonResponse({"id": chat.id})
-
-
-
-
-
-
-
-
-@login_required
-def messenger_messages(request):
-    chat = get_object_or_404(Conversation, id=request.GET.get("chat_id"), participants=request.user)
-    messages_list = chat.messages.select_related("sender", "reply_to__sender").order_by("created_at")
-    data = []
-    for msg in messages_list:
-        data.append({
-            "id": msg.id,
-            "sender_id": msg.sender_id,
-            "sender": msg.sender.username,
-            "content": "This message was deleted." if msg.is_deleted else msg.content,
-            "file": msg.attachment.url if msg.attachment and not msg.is_deleted else "",
-            "file_name": msg.attachment.name.split("/")[-1] if msg.attachment else "",
-            "time": timezone.localtime(msg.created_at).strftime("%H:%M"),
-            "edited": bool(msg.edited_at),
-            "reply_to": msg.reply_to_id,
-            "reply_content": msg.reply_to.content[:100] if msg.reply_to and not msg.reply_to.is_deleted else "",
-            "is_deleted": msg.is_deleted,
-        })
-    return JsonResponse({"messages": data})
-
-
-
-
-
-
-
-
-@login_required
-@require_POST
-def send_message(request):
-    chat = get_object_or_404(Conversation, id=request.POST.get("chat_id"), participants=request.user)
-    content = request.POST.get("content", "").strip()
-    attachment = request.FILES.get("attachment")
-    reply_id = request.POST.get("reply_to")
-    if not content and not attachment:
-        return JsonResponse({"error": "Empty message."}, status=400)
-    if attachment and attachment.size > 25 * 1024 * 1024:
-        return JsonResponse({"error": "File is too large. Maximum size is 25 MB."}, status=400)
-    reply = chat.messages.filter(id=reply_id).first() if reply_id else None
-    msg = Message.objects.create(conversation=chat, sender=request.user, content=content, attachment=attachment, reply_to=reply)
-    chat.save()
-    return JsonResponse({"success": True, "id": msg.id})
-
-
-
-
-
-
-
-
-
-@login_required
-@require_POST
-def message_action(request, pk):
-    msg = get_object_or_404(Message, id=pk, conversation__participants=request.user)
-    action = request.POST.get("action")
-    if msg.sender != request.user:
-        return JsonResponse({"error": "Permission denied."}, status=403)
-    if action == "edit":
-        content = request.POST.get("content", "").strip()
-        if not content:
-            return JsonResponse({"error": "Message cannot be empty."}, status=400)
-        msg.content = content
-        msg.edited_at = timezone.now()
-        msg.save()
-    elif action == "delete":
-        msg.is_deleted = True
-        msg.content = ""
-        msg.attachment = None
-        msg.save()
-    else:
-        return JsonResponse({"error": "Invalid action."}, status=400)
-    return JsonResponse({"success": True})
-
-
-
-
-
-
-
-@login_required
-@require_POST
-def messenger_heartbeat(request):
-    request.user.last_seen = timezone.now()
-    request.user.save(update_fields=["last_seen"])
-    return JsonResponse({"success": True})
-
-
-
-
-
-
-
-
-
-@login_required
-def messenger_stories(request):
-    stories = Story.objects.filter(expires_at__gt=timezone.now()).select_related("user").order_by("-created_at")
-    data = []
-    for story in stories:
-        data.append({
-            "id": story.id,
-            "username": story.user.username,
-            "avatar": story.user.avatar.url if story.user.avatar else "",
-            "media": story.media.url,
-            "caption": story.caption,
-            "is_video": story.media.name.lower().endswith((".mp4", ".webm", ".mov")),
-        })
-    return JsonResponse({"stories": data})
-
-
-
-
-
-
-
-@login_required
-@require_POST
-def create_story(request):
-    media = request.FILES.get("media")
-    if not media:
-        return JsonResponse({"error": "Select a photo or video."}, status=400)
-    if media.size > 25 * 1024 * 1024:
-        return JsonResponse({"error": "Maximum file size is 25 MB."}, status=400)
-    if not (media.content_type.startswith("image/") or media.content_type.startswith("video/")):
-        return JsonResponse({"error": "Only images and videos are allowed."}, status=400)
-    story = Story.objects.create(user=request.user, media=media, caption=request.POST.get("caption", ""), expires_at=timezone.now() + timedelta(hours=24))
-    return JsonResponse({"success": True, "id": story.id})

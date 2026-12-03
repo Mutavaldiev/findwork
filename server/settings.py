@@ -11,7 +11,7 @@ load_dotenv()
 
 # Security
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-development-key")
-DEBUG = os.getenv("DEBUG", "False").lower() == "true"
+DEBUG = True
 
 ALLOWED_HOSTS = [
     '127.0.0.1',
