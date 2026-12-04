@@ -12,7 +12,6 @@ urlpatterns = [
     path("accounts/register/", views.register, name="register"),
     path("accounts/login/", views.user_login, name="login"),
     path("accounts/logout/", views.user_logout, name="logout"),
-    path("accounts/activate/<uidb64>/<token>/",views.activate,name="activate"),
     path("profile/", views.profile, name="profile"),
     path("companies/create/",views.create_company,name="company_create"),
     path("jobs/create/",views.create_job,name="job_create"),

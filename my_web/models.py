@@ -73,6 +73,13 @@ class JobVacancy(models.Model):
         return self.title
 
 
+
+
+
+
+
+
+
 class JobApplication(models.Model):
     STATUS = [
         ('pending', 'Pending'),

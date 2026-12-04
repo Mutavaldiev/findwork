@@ -99,22 +99,10 @@ def user_logout(request):
 
 
 def home(request):
-    jobs = JobVacancy.objects.filter(is_active=True)
-    search = request.GET.get("q", "")
-    category = request.GET.get("category", "")
-    salary = request.GET.get("salary", "")
-    days = request.GET.get("days", "")
-    if search:
-        jobs = jobs.filter(Q(title__icontains=search) | Q(company__name__icontains=search) | Q(location__icontains=search))
-    if category:
-        jobs = jobs.filter(category=category)
-    if salary:
-        jobs = jobs.filter(salary__gte=salary)
-    if days:
-        jobs = jobs.filter(work_days_per_week=days)
-    jobs = jobs.select_related("company", "author").annotate(application_count=Count("applications")).order_by("-created_at")
-    jobs = Paginator(jobs, 12).get_page(request.GET.get("page"))
-    return render(request, "home.html", {"jobs": jobs, "categories": JobVacancy.CATEGORIES})
+    articles = Article.objects.filter(status="published").select_related("category", "author")
+    categories = Category.objects.all()
+    context = {"articles": articles[:12],"categories": categories,}
+    return render(request, "home.html", context)
 
 
 
@@ -284,10 +272,3 @@ def profile(request):
     else:
         form = ProfileForm(instance=request.user)
     return render(request, "profile.html", {"form": form})
-
-
-
-
-
-
-

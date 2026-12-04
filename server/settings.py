@@ -14,14 +14,17 @@ SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-development-key")
 DEBUG = True
 
 ALLOWED_HOSTS = [
-    '127.0.0.1',
-    'localhost',
-    '*',
+    "127.0.0.1",
+    "localhost",
+    "bartender-bannister-gathering.ngrok-free.dev",
 ]
 
+
 CSRF_TRUSTED_ORIGINS = [
-    "https://*.onrender.com",
+    "https://bartender-bannister-gathering.ngrok-free.dev",
 ]
+
+
 
 # Applications
 INSTALLED_APPS = [
